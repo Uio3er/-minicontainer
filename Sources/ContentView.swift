@@ -1,41 +1,21 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import ZIPFoundation
-import ZsignSwift
 
 struct ContentView: View {
     @State private var installedApps: [URL] = []
-    @State private var statusMessage: String = "Готов к работе"
-    @State private var p12Password: String = ""
-    
-    @State private var activeImporter: ImporterType?
-    
-    enum ImporterType: Identifiable {
-        case ipa, p12, provision
-        var id: Int { hashValue }
-    }
+    @State private var statusMessage: String = "Готов к работе (включите JIT через StikDebug)"
+    @State private var showImporter: Bool = false
     
     private var docsDir: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
     private var appsDir: URL { docsDir.appendingPathComponent("Apps") }
-    private var p12URL: URL { docsDir.appendingPathComponent("cert.p12") }
-    private var provisionURL: URL { docsDir.appendingPathComponent("profile.mobileprovision") }
     
     var body: some View {
         NavigationView {
             List {
-                Section("1. Сертификат подписи (для работы без JIT)") {
-                    Button(FileManager.default.fileExists(atPath: p12URL.path) ? "✅ Файл .p12 загружен" : "Загрузить сертификат (.p12)") {
-                        activeImporter = .p12
-                    }
-                    Button(FileManager.default.fileExists(atPath: provisionURL.path) ? "✅ Профиль .mobileprovision загружен" : "Загрузить профиль (.mobileprovision)") {
-                        activeImporter = .provision
-                    }
-                    SecureField("Пароль от .p12 (если есть)", text: $p12Password)
-                }
-                
-                Section("2. Установленные приложения") {
+                Section("Установленные приложения") {
                     if installedApps.isEmpty {
                         Text("Список пуст. Нажмите + чтобы добавить .ipa")
                             .foregroundColor(.secondary)
@@ -63,13 +43,13 @@ struct ContentView: View {
             }
             .navigationTitle("MiniContainer")
             .toolbar {
-                Button(action: { activeImporter = .ipa }) {
+                Button(action: { showImporter = true }) {
                     Image(systemName: "plus")
                 }
             }
             .onAppear(perform: reloadApps)
             .fileImporter(
-                isPresented: Binding(get: { activeImporter != nil }, set: { if !$0 { activeImporter = nil } }),
+                isPresented: $showImporter,
                 allowedContentTypes: [.item],
                 allowsMultipleSelection: false
             ) { result in
@@ -85,23 +65,12 @@ struct ContentView: View {
     }
     
     private func handleFileImport(_ result: Result<[URL], Error>) {
-        guard case .success(let urls) = result, let selectedURL = urls.first, let mode = activeImporter else { return }
+        guard case .success(let urls) = result, let selectedURL = urls.first else { return }
         guard selectedURL.startAccessingSecurityScopedResource() else { return }
         defer { selectedURL.stopAccessingSecurityScopedResource() }
         
         do {
-            switch mode {
-            case .p12:
-                try? FileManager.default.removeItem(at: p12URL)
-                try FileManager.default.copyItem(at: selectedURL, to: p12URL)
-                statusMessage = "Сертификат .p12 сохранён"
-            case .provision:
-                try? FileManager.default.removeItem(at: provisionURL)
-                try FileManager.default.copyItem(at: selectedURL, to: provisionURL)
-                statusMessage = "Профиль .mobileprovision сохранён"
-            case .ipa:
-                try installIPA(from: selectedURL)
-            }
+            try installIPA(from: selectedURL)
         } catch {
             statusMessage = "Ошибка: \(error.localizedDescription)"
         }
@@ -128,21 +97,6 @@ struct ContentView: View {
             let binaryPath = appBundle.appendingPathComponent(execName).path
             guard ContainerEngine.patchBinary(toDylib: binaryPath) else {
                 statusMessage = "Не удалось пропатчить Mach-O заголовок"
-                return
-            }
-        }
-        
-        if FileManager.default.fileExists(atPath: p12URL.path),
-           FileManager.default.fileExists(atPath: provisionURL.path) {
-            statusMessage = "Подпись через Zsign..."
-            let signed = Zsign.sign(
-                appPath: appBundle.path,
-                provisionPath: provisionURL.path,
-                p12Path: p12URL.path,
-                p12Password: p12Password
-            )
-            if !signed {
-                statusMessage = "Ошибка подписи Zsign (проверьте пароль от .p12)"
                 return
             }
         }

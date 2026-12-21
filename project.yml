@@ -6,10 +6,10 @@ options:
 
 packages:
   ZsignPackage:
-    url: https://github.com
+    github: khcrysalis/Zsign-Package
     branch: package
   ZIPFoundation:
-    url: https://github.com
+    github: weichsel/ZIPFoundation
     from: 0.9.19
 
 targets:

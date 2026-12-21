@@ -1,4 +1,4 @@
-пname: Build and Release IPA
+name: Build and Release IPA
 
 on:
   push:

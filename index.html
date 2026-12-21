@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiniContainer — iOS App Launcher</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #0d1117;
+            color: #e6edf3;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container { max-width: 600px; width: 100%; text-align: center; }
+        .badge {
+            background: #1f6feb33; color: #58a6ff;
+            padding: 6px 12px; border-radius: 20px; font-size: 14px; font-weight: 600;
+        }
+        h1 { font-size: 36px; margin: 16px 0 10px; }
+        p { color: #8b949e; line-height: 1.6; font-size: 16px; }
+        .btn {
+            display: inline-block; background: #238636; color: #ffffff;
+            text-decoration: none; padding: 14px 28px; border-radius: 12px;
+            font-weight: 600; margin: 20px 8px; font-size: 16px;
+        }
+        .btn-secondary { background: #21262d; border: 1px solid #30363d; }
+        .card {
+            background: #161b22; border: 1px solid #30363d; border-radius: 16px;
+            padding: 20px; margin-top: 24px; text-align: left;
+        }
+        .card h3 { margin-top: 0; color: #58a6ff; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <span class="badge">iOS 16.0+ • Без джейлбрейка</span>
+        <h1>MiniContainer</h1>
+        <p>Лёгкий контейнер для запуска .ipa-приложений внутри одной песочницы с поддержкой переподписи Zsign и JIT.</p>
+        
+        <a href="https://github.com" class="btn">Скачать .IPA</a>
+        <a href="https://github.com" class="btn btn-secondary">Исходный код</a>
+
+        <div class="card">
+            <h3>Возможности</h3>
+            <ul>
+                <li>Обход лимита на 3 приложения на бесплатном Apple ID</li>
+                <li>Автоматический патч Mach-O (MH_EXECUTE → MH_DYLIB)</li>
+                <li>Встроенная переподпись библиотек через Zsign</li>
+                <li>Совместимость со StikDebug для запуска игр с JIT</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

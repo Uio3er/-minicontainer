@@ -1,0 +1,47 @@
+пname: Build and Release IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Unsigned Archive
+        run: |
+          xcodebuild archive \
+            -project MiniContainer.xcodeproj \
+            -scheme MiniContainer \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/MiniContainer.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/MiniContainer.xcarchive/Products/Applications/MiniContainer.app Payload/
+          zip -r MiniContainer.ipa Payload
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: MiniContainer v1.0.0
+          files: MiniContainer.ipa

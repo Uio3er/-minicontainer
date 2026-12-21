@@ -5,9 +5,6 @@ options:
     iOS: "16.0"
 
 packages:
-  ZsignPackage:
-    github: khcrysalis/Zsign-Package
-    branch: package
   ZIPFoundation:
     github: weichsel/ZIPFoundation
     from: 0.9.19
@@ -28,6 +25,4 @@ targets:
         INFOPLIST_KEY_UIFileSharingEnabled: YES
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
     dependencies:
-      - package: ZsignPackage
-        product: ZsignSwift
       - package: ZIPFoundation

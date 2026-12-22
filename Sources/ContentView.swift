@@ -1,21 +1,32 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import ZIPFoundation
+import ZSign
 
 struct ContentView: View {
     @State private var installedApps: [URL] = []
-    @State private var statusMessage: String = "Готов к работе (включите JIT через StikDebug)"
-    @State private var showImporter: Bool = false
+    @State private var statusMessage: String = "Готов к работе"
+    @State private var p12Password: String = ""
+    @State private var showP12Importer: Bool = false
+    @State private var showIPAImporter: Bool = false
     
     private var docsDir: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
     private var appsDir: URL { docsDir.appendingPathComponent("Apps") }
+    private var p12URL: URL { docsDir.appendingPathComponent("cert.p12") }
     
     var body: some View {
         NavigationView {
             List {
-                Section("Установленные приложения") {
+                Section("1. Сертификат AltStore (для запуска без JIT)") {
+                    Button(FileManager.default.fileExists(atPath: p12URL.path) ? "✅ Сертификат .p12 загружен" : "Загрузить AltStoreSigningCertificate.p12") {
+                        showP12Importer = true
+                    }
+                    SecureField("Пароль от .p12 (оставьте пустым)", text: $p12Password)
+                }
+                
+                Section("2. Установленные приложения") {
                     if installedApps.isEmpty {
                         Text("Список пуст. Нажмите + чтобы добавить .ipa")
                             .foregroundColor(.secondary)
@@ -43,17 +54,28 @@ struct ContentView: View {
             }
             .navigationTitle("MiniContainer")
             .toolbar {
-                Button(action: { showImporter = true }) {
+                Button(action: { showIPAImporter = true }) {
                     Image(systemName: "plus")
                 }
             }
             .onAppear(perform: reloadApps)
-            .fileImporter(
-                isPresented: $showImporter,
-                allowedContentTypes: [.item],
-                allowsMultipleSelection: false
-            ) { result in
-                handleFileImport(result)
+            .fileImporter(isPresented: $showP12Importer, allowedContentTypes: [.item]) { result in
+                if case .success(let urls) = result, let url = urls.first, url.startAccessingSecurityScopedResource() {
+                    defer { url.stopAccessingSecurityScopedResource() }
+                    try? FileManager.default.removeItem(at: p12URL)
+                    try? FileManager.default.copyItem(at: url, to: p12URL)
+                    statusMessage = "Сертификат .p12 сохранён"
+                }
+            }
+            .fileImporter(isPresented: $showIPAImporter, allowedContentTypes: [.item]) { result in
+                if case .success(let urls) = result, let url = urls.first, url.startAccessingSecurityScopedResource() {
+                    defer { url.stopAccessingSecurityScopedResource() }
+                    do {
+                        try installIPA(from: url)
+                    } catch {
+                        statusMessage = "Ошибка: \(error.localizedDescription)"
+                    }
+                }
             }
         }
     }
@@ -62,18 +84,6 @@ struct ContentView: View {
         try? FileManager.default.createDirectory(at: appsDir, withIntermediateDirectories: true)
         let contents = (try? FileManager.default.contentsOfDirectory(at: appsDir, includingPropertiesForKeys: nil)) ?? []
         installedApps = contents.filter { $0.pathExtension == "app" }
-    }
-    
-    private func handleFileImport(_ result: Result<[URL], Error>) {
-        guard case .success(let urls) = result, let selectedURL = urls.first else { return }
-        guard selectedURL.startAccessingSecurityScopedResource() else { return }
-        defer { selectedURL.stopAccessingSecurityScopedResource() }
-        
-        do {
-            try installIPA(from: selectedURL)
-        } catch {
-            statusMessage = "Ошибка: \(error.localizedDescription)"
-        }
     }
     
     private func installIPA(from ipaURL: URL) throws {
@@ -97,6 +107,16 @@ struct ContentView: View {
             let binaryPath = appBundle.appendingPathComponent(execName).path
             guard ContainerEngine.patchBinary(toDylib: binaryPath) else {
                 statusMessage = "Не удалось пропатчить Mach-O заголовок"
+                return
+            }
+        }
+        
+        if FileManager.default.fileExists(atPath: p12URL.path),
+           let embeddedProvision = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") {
+            statusMessage = "Подпись через ZSign..."
+            let code = zsign(payloadDir.path, p12URL.path, p12URL.path, embeddedProvision.path, p12Password)
+            if code != 0 {
+                statusMessage = "Ошибка подписи ZSign (код \(code))"
                 return
             }
         }

@@ -16,7 +16,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install XcodeGen
-        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen --force-bottle || brew install xcodegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R yonaskolb/XcodeGen -p "xcodegen.zip"
+          unzip -q xcodegen.zip
+          sudo mv xcodegen/bin/xcodegen /usr/local/bin/xcodegen
 
       - name: Generate Xcode Project
         run: xcodegen generate
@@ -42,6 +47,6 @@ jobs:
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: MiniContainer v1.0.0
+          tag_name: v1.2.1
+          name: MiniContainer v1.2.1
           files: MiniContainer.ipa
